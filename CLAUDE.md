@@ -28,6 +28,7 @@
 | `maker.html` | パーツメーカー（タッチ向け）。はじめはパーツ一覧（プールごとの絵・下書きだけに絞れる・上のボタンでいつでも開く）→文字のマス目に塗る（◀ ▶ で前・次のパーツ、← 一覧でメーカーの一覧へ）→「チェック」（本編を見えない枠で開いて `checkPiece`）・「試す ▶」（`index.html?try`：`kabe_maker_try` のパーツ `__try` を繰り返す）・「コピー」（`piece(...)` の文。ユーザーが貼ってきたら pieces.js に入れる。一覧の「まとめて出す」で下書きを複数選んで1つの文に）。下書きは端末に `kabe_maker_drafts`（pieces.js と同じになった下書きは開いたときに消える） |
 | `data/piece_view.js` | パーツの見本の描き方と浮きの調べ方（`KABE_VIEW`：prepare・draw・mounts）。pools.html・maker.html・tools/check.js が共通で使う |
 | `simulator.html` | 壁ジャンプの数値だけを試すシミュレーター |
+| `ghost_export.html` | おばけの書き出し（別のゲーム用）。着せ替え・向き・大きさ・コマ数を選び、1枚の PNG・スプライトシート（PNG＋TexturePacker Hash 形式の JSON。pivot は体の中心）・全部入りの ZIP（自前の圧縮なし ZIP）を保存。描くのは `Kabe.ghost` |
 | `chara.html` | キャラの動き・表情・マフラー（本編の `updatePose`・`scarfStep` を写したもの。変えたらこちらも合わせる。マフラーの形は `Kabe.SCARF`） |
 | `catalog/project/` | 統一カタログの元ファイル。`components/bundle.js` が全素材の描画ライブラリ `Kabe` |
 | `tools/` | 確認用スクリプト（下の「確かめ方」）と公開用のコピー作り |

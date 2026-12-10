@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>おばけの書き出し</title>
+<link rel="stylesheet" href="catalog/project/tokens.css">
+<style>
+  /* 開発用：おばけちゃんを PNG・スプライトシートで書き出す（別のゲームで使う用） */
+  :root { --bg: #1c1830; --panel: #2a2446; --ink: #f1edff; --mut: #b3a9d6; --acc: #8ee3d0; --line: rgba(255,255,255,.1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 "M PLUS Rounded 1c", system-ui, "Hiragino Sans", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header a { color: var(--acc); font-weight: 800; text-decoration: none; }
+  h1 { font-size: 18px; margin: 0; }
+  main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1300px; margin: 0 auto; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .side { background: var(--panel); border-radius: 12px; padding: 12px 14px; align-self: start; position: sticky; top: 12px; }
+  .side h2 { font-size: 13px; color: var(--mut); margin: 12px 0 4px; }
+  .side h2:first-child { margin-top: 0; }
+  select, input[type=number] { width: 100%; font: inherit; color: var(--ink); background: #1c1830; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg button, .btn { font: inherit; font-weight: 800; color: var(--ink); background: #3a3360; border: 0; border-radius: 99px; padding: 5px 11px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--acc); color: #1c1830; }
+  .btn.go { background: var(--acc); color: #1c1830; width: 100%; margin-top: 8px; padding: 9px; }
+  .btn.sub { width: 100%; margin-top: 6px; }
+  .note { color: var(--mut); font-size: 12px; margin: 6px 0 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .card { background: var(--panel); border-radius: 10px; padding: 6px; text-align: center; cursor: pointer; position: relative; border: 2px solid transparent; }
+  .card.off { opacity: .35; }
+  .card canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 6px;
+    background: repeating-conic-gradient(#2f2950 0% 25%, #3a3360 0% 50%) 0 0 / 16px 16px; }   /* 透明が分かる市松 */
+  .card b { display: block; font-size: 12px; }
+  .card small { color: var(--mut); font-size: 10.5px; }
+  .card input { position: absolute; top: 8px; left: 8px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; color: var(--mut); font-size: 12px; }
+  #status { color: var(--acc); font-weight: 800; }
+</style>
+</head><body>
+<header><a href="index.html">← ゲームへ</a><h1>おばけの書き出し</h1><span class="note" style="margin:0">別のゲームで使う用。背景は透明。押したカードはその1枚を PNG で保存</span></header>
+<main>
+  <aside class="side">
+    <h2>着る</h2>
+    <div class="row2"><select id="wear"></select><select id="wearColor"></select></div>
+    <h2>かぶる</h2>
+    <div class="row2"><select id="hat"></select><select id="hatColor"></select></div>
+    <h2>小物</h2>
+    <div class="row2"><select id="prop"></select><select id="propColor"></select></div>
+    <h2>向き</h2>
+    <div class="seg" id="face"><button data-v="1" aria-pressed="true">右向き</button><button data-v="-1">左向き</button><button data-v="0">両方</button></div>
+    <h2>1コマの大きさ（px）</h2>
+    <div class="seg" id="size"><button data-v="64">64</button><button data-v="128" aria-pressed="true">128</button><button data-v="256">256</button><button data-v="512">512</button></div>
+    <h2>1つのポーズのコマ数（マフラーのゆれ・1秒で1周）</h2>
+    <div class="seg" id="frames"><button data-v="1" aria-pressed="true">1（止め絵）</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button></div>
+    <button class="btn go" id="btnZip" type="button">ZIP で全部（1枚ずつ＋シート＋JSON）</button>
+    <button class="btn sub" id="btnSheet" type="button">スプライトシート（PNG）</button>
+    <button class="btn sub" id="btnJson" type="button">シートの位置（JSON）</button>
+    <p class="note">シートは「行＝ポーズ（と向き）、列＝コマ」。JSON は TexturePacker（Hash）形式で、Phaser・Pixi・Godot・Unity の読み込みに使える。pivot はおばけの体の中心。<br>どのポーズも同じ大きさのコマで、体の中心が同じ位置にそろう（並べてもずれない）。</p>
+    <p class="note" id="status"></p>
+  </aside>
+  <section>
+    <div class="bar"><button class="btn" id="allOn" type="button">全部えらぶ</button><button class="btn" id="allOff" type="button">全部はずす</button><span id="count"></span></div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<script src="catalog/project/components/bundle.js"></script>
+<script>
+'use strict';
+const K = window.Kabe, $ = id => document.getElementById(id);
+const P = K.pal('surface');   // おばけの色はどのゾーンでも同じ
+const POSES = K.POSE_ORDER.concat(K.POSE_MORE);
+const NAMES = id => (K.POSES[id] && K.POSES[id].name) || id;
+// 着せ替え（本編の WARDROBE と同じ品物）
+const WEAR = [['stripe', 'しましまマフラー'], ['cape', 'マント'], ['ribbon', 'おおきなリボン'], ['bell', 'すずのくびわ'], ['poncho', 'ポンチョ'], ['santa', 'サンタのふく'], ['coat', 'コート']];
+const HAT = [['', 'なし'], ['knit', 'ニットぼう'], ['wizard', 'まほうのぼうし'], ['straw', 'むぎわらぼうし'], ['crown', 'おうかん'], ['santahat', 'サンタぼうし'], ['hairbow', 'リボン'], ['halo', 'てんしのわっか']];
+const PROP = [['', 'なし'], ['lolly', 'あめ'], ['wand', 'ほしのステッキ'], ['cane', 'クリスマスキャンディ'], ['rose', 'バラ']];
+const fill = (el, list) => { for (const [v, n] of list) { const o = document.createElement('option'); o.value = v; o.textContent = n; el.append(o); } };
+fill($('wear'), WEAR); fill($('hat'), HAT); fill($('prop'), PROP);
+const colorsFor = sel => (sel === 'wear' && $('wear').value === 'stripe' ? K.SCARF_COLORS : K.OUTFIT_COLORS).map(c => [c.id, c.name]);
+const refillColor = (k, keep) => { const el = $(k + 'Color'), v = el.value; el.textContent = ''; fill(el, colorsFor(k)); if (keep && [...el.options].some(o => o.value === v)) el.value = v; };
+['wear', 'hat', 'prop'].forEach(k => refillColor(k));
+$('hatColor').value = 'ao'; $('propColor').value = 'red';
+const look = () => ({ wear: $('wear').value, color: $('wearColor').value, hat: $('hat').value || null, hatColor: $('hatColor').value, prop: $('prop').value || null, propColor: $('propColor').value });
+// ボタンの組（押した1つだけ選ぶ）
+const segVal = id => +document.querySelector(`#${id} [aria-pressed=true]`).dataset.v;
+for (const id of ['face', 'size', 'frames']) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); refresh(); };
+const picked = new Set(POSES);
+
+// ---------- 描く：おばけの体の中心を原点に、scale 倍で ----------
+function drawGhost(g, pose, t, face, scale, cx, cy) {
+  K.withOutfit(look(), () => K.ghost(g, P, 'sheet', pose, cx, cy, t, face, scale));
+}
+// 選んだポーズ・向き・コマ全部が入る四角（おばけの単位）を、実際に描いて透明でない所から測る
+function measure(poses, faces, frames) {
+  const S = 6, N = 420, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true });
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of poses) for (const f of faces) for (let i = 0; i < frames; i++) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); drawGhost(g, p, i / frames, f, S, N / 2, N / 2);
+    const d = g.getImageData(0, 0, N, N).data;
+    for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (d[(y * N + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < x0) return { cx: 0, cy: 0, side: 40 };
+  const ux0 = (x0 - N / 2) / S, ux1 = (x1 - N / 2) / S, uy0 = (y0 - N / 2) / S, uy1 = (y1 - N / 2) / S, pad = 2;
+  return { cx: (ux0 + ux1) / 2, cy: (uy0 + uy1) / 2, side: Math.max(ux1 - ux0, uy1 - uy0) + pad * 2 };
+}
+// 1コマ（size×size）。box は measure の結果。体の中心はどのコマでも同じ位置
+function frameCanvas(pose, t, face, size, box) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), sc = size / box.side;
+  drawGhost(g, pose, t, face, sc, size / 2 - box.cx * sc, size / 2 - box.cy * sc);
+  return c;
+}
+const facesOf = () => { const f = segVal('face'); return f === 0 ? [1, -1] : [f]; };
+const fname = (pose, face, i, frames) => `ghost_${pose}${facesOf().length > 1 ? (face > 0 ? '_r' : '_l') : ''}${frames > 1 ? '_' + String(i).padStart(2, '0') : ''}`;
+
+// ---------- 見本の一覧（動く） ----------
+const cards = [];
+for (const p of POSES) {
+  const d = document.createElement('div'), cv = document.createElement('canvas'), ck = document.createElement('input');
+  d.className = 'card'; cv.width = cv.height = 160; ck.type = 'checkbox'; ck.checked = true; ck.title = '書き出しに入れる';
+  ck.onclick = e => { e.stopPropagation(); ck.checked ? picked.add(p) : picked.delete(p); d.classList.toggle('off', !ck.checked); countUp(); };
+  d.append(ck, cv); d.insertAdjacentHTML('beforeend', `<b>${NAMES(p)}</b><small>${p}</small>`);
+  d.onclick = () => savePng(p);
+  $('grid').append(d); cards.push({ p, cv, ck, d });
+}
+const countUp = () => { $('count').textContent = `${picked.size} / ${POSES.length} ポーズ・向き ${facesOf().length}・コマ ${segVal('frames')} → ${picked.size * facesOf().length * segVal('frames')} 枚`; };
+$('allOn').onclick = () => { for (const c of cards) { c.ck.checked = true; picked.add(c.p); c.d.classList.remove('off'); } countUp(); };
+$('allOff').onclick = () => { for (const c of cards) { c.ck.checked = false; picked.delete(c.p); c.d.classList.add('off'); } countUp(); };
+let BOX = null;
+function refresh() { BOX = measure(POSES, [1, -1], 4); countUp(); }
+['wear', 'hat', 'prop', 'wearColor', 'hatColor', 'propColor'].forEach(k => $(k).onchange = () => { if (k === 'wear') refillColor('wear', true); refresh(); });
+refresh();
+let busy = false;   // 書き出し中は見本を止める（PNG にする処理を急がせる）
+(function loop(now) {
+  if (busy) return requestAnimationFrame(loop);
+  const t = now / 1000, f = facesOf()[Math.floor(t / 2) % facesOf().length];
+  for (const c of cards) { const g = c.cv.getContext('2d'); g.clearRect(0, 0, 160, 160); const sc = 160 / BOX.side; drawGhost(g, c.p, segVal('frames') > 1 ? t : 0, f, sc, 80 - BOX.cx * sc * f, 80 - BOX.cy * sc); }
+  requestAnimationFrame(loop);
+})(0);
+
+// ---------- ZIP（圧縮なしで入れるだけ。PNG はもう縮んでいるので十分。外の道具を使わない） ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function makeZip(files) {   // files：[名前, Blob か 文字列]
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, data] of files) {
+    const nb = enc.encode(name), body = typeof data === 'string' ? enc.encode(data) : new Uint8Array(await data.arrayBuffer()), crc = crc32(body);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, body.length, true); h.setUint32(22, body.length, true); h.setUint16(26, nb.length, true);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, body.length, true); c.setUint32(24, body.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    parts.push(h, nb, body); cen.push(c, nb); off += 30 + nb.length + body.length;
+  }
+  const size = cen.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: 'application/zip' });
+}
+// ---------- 書き出し ----------
+const toBlob = c => new Promise(r => c.toBlob(r, 'image/png'));
+const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+const status = s => { $('status').textContent = s; };
+// 書き出しの四角は、選んだポーズ・向き・コマで測り直す（無駄な余白を作らない）
+const exportBox = () => measure([...picked], facesOf(), Math.max(1, segVal('frames')));
+async function savePng(pose) {
+  const size = segVal('size'), box = exportBox(), f = facesOf()[0];
+  download(await toBlob(frameCanvas(pose, 0, f, size, box)), fname(pose, f, 0, 1) + '.png'); status(`${pose} を保存した`);
+}
+function buildSheet() {
+  const size = segVal('size'), frames = segVal('frames'), faces = facesOf(), poses = POSES.filter(p => picked.has(p)), box = exportBox();
+  const rows = []; for (const p of poses) for (const f of faces) rows.push([p, f]);
+  const sheet = document.createElement('canvas'); sheet.width = size * frames; sheet.height = size * rows.length;
+  const g = sheet.getContext('2d'), json = { frames: {}, animations: {}, meta: { app: 'おばけじゃんぴんぐ ghost_export', image: 'ghost_sheet.png', format: 'RGBA8888', size: { w: sheet.width, h: sheet.height }, scale: '1', look: look(), fps: frames } };
+  const singles = [];
+  rows.forEach(([p, f], r) => {
+    const anim = fname(p, f, 0, 1); json.animations[anim] = [];
+    for (let i = 0; i < frames; i++) {
+      const c = frameCanvas(p, i / frames, f, size, box), n = fname(p, f, i, frames);
+      g.drawImage(c, i * size, r * size); singles.push([n, c]);
+      json.frames[n + '.png'] = { frame: { x: i * size, y: r * size, w: size, h: size }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, w: size, h: size }, sourceSize: { w: size, h: size },
+        pivot: { x: +(0.5 - box.cx / box.side).toFixed(4), y: +(0.5 - box.cy / box.side).toFixed(4) } };
+      json.animations[anim].push(n + '.png');
+    }
+  });
+  return { sheet, json, singles };
+}
+$('btnSheet').onclick = async () => { if (!picked.size) return status('ポーズを選んでね'); status('作っています…'); busy = true; try { await new Promise(r => setTimeout(r, 30)); const { sheet } = buildSheet(); download(await toBlob(sheet), 'ghost_sheet.png'); status('スプライトシートを保存した'); } finally { busy = false; } };
+$('btnJson').onclick = () => { if (!picked.size) return status('ポーズを選んでね'); const { json } = buildSheet(); download(new Blob([JSON.stringify(json, null, 1)], { type: 'application/json' }), 'ghost_sheet.json'); status('JSON を保存した'); };
+$('btnZip').onclick = async () => {
+  if (!picked.size) return status('ポーズを選んでね');
+  status('作っています…'); busy = true;
+  try {
+  await new Promise(r => setTimeout(r, 30));
+  const { sheet, json, singles } = buildSheet(), files = [];
+  const blobs = await Promise.all(singles.map(([, c]) => toBlob(c)));
+  singles.forEach(([n], i) => files.push(['frames/' + n + '.png', blobs[i]]));
+  files.push(['ghost_sheet.png', await toBlob(sheet)], ['ghost_sheet.json', JSON.stringify(json, null, 1)]);
+  files.push(['README.txt', [
+    'おばけちゃん（おばけじゃんぴんぐ）の書き出し',
+    '',
+    'frames/        … 1コマずつの PNG（背景は透明）。名前は ghost_ポーズ[_r|_l][_コマ番号].png',
+    'ghost_sheet.png … 全部を並べた1枚（行＝ポーズと向き、列＝コマ）',
+    'ghost_sheet.json … シートの中の位置（TexturePacker の Hash 形式）。animations にポーズごとのコマの並び、pivot は体の中心',
+    '',
+    `1コマ ${segVal('size')}px・コマ数 ${segVal('frames')}（1秒で1周）・着せ替え ${JSON.stringify(look())}`,
+    'ポーズ：' + POSES.filter(p => picked.has(p)).map(p => `${p}（${NAMES(p)}）`).join('、'),
+  ].join('\n')]);
+  download(await makeZip(files), 'ghost_export.zip'); status(`ZIP を保存した（${singles.length} 枚）`);
+  } finally { busy = false; }
+};
+</script>
+</body></html>
